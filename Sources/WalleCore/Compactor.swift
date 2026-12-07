@@ -95,11 +95,12 @@ public enum Compactor {
         }
         if c.needsForce && !force { throw CompactError.guardFailed("write-protected; rerun with --force if you mean it") }
         // Quiet window again: something may have been written since the scan.
-        let quietRules: Set<String> = ["agent.scratch", "agent.stale-output", "codex.undo", "codex.worktrees", "agent.transcripts", "analyst.find"]
+        let quietRules: Set<String> = ["agent.scratch", "agent.stale-output", "agent.deps", "codex.undo", "codex.worktrees", "agent.transcripts", "analyst.find"]
         if quietRules.contains(c.rule) {
-            let window = c.rule == "agent.stale-output" ? directive.staleDays * 86400 : directive.quiet
+            let window = ["agent.stale-output", "agent.deps"].contains(c.rule) ? directive.staleDays * 86400 : directive.quiet
             for p in touched {
-                let i = measure(p)
+                // Dependencies go stale with their project: an edit anywhere in it counts.
+                let i = measure(c.rule == "agent.deps" ? (p as NSString).deletingLastPathComponent : p)
                 if Date().timeIntervalSince(i.newest) < window {
                     throw CompactError.guardFailed("\(tilde(i.newestPath)) was written \(age(i.newest)) ago")
                 }
