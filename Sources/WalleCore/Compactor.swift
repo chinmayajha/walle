@@ -87,10 +87,12 @@ public enum Compactor {
         guard touched.contains(where: exists) else { throw CompactError.notFound(c.path) }
         for p in touched {
             if let r = directive.isProtected(p) { throw CompactError.guardFailed("\(tilde(p)) is protected (\(r))") }
+            // Dependencies go stale with their project: a file open or written anywhere in it counts.
             // A git prune only touches unreachable objects: what matters is the object store, not
             // someone working (or sitting with a shell) in the checkout.
             var scope = p
             if case .gitPrune = c.action { scope = gitDir(p) + "/objects" }
+            if c.rule == "agent.deps" { scope = (p as NSString).deletingLastPathComponent }
             if let (proc, f) = open.holder(under: scope) { throw CompactError.guardFailed("\(proc) has \(tilde(f)) open") }
         }
         if c.needsForce && !force { throw CompactError.guardFailed("write-protected; rerun with --force if you mean it") }
@@ -99,7 +101,6 @@ public enum Compactor {
         if quietRules.contains(c.rule) {
             let window = ["agent.stale-output", "agent.deps"].contains(c.rule) ? directive.staleDays * 86400 : directive.quiet
             for p in touched {
-                // Dependencies go stale with their project: an edit anywhere in it counts.
                 let i = measure(c.rule == "agent.deps" ? (p as NSString).deletingLastPathComponent : p)
                 if Date().timeIntervalSince(i.newest) < window {
                     throw CompactError.guardFailed("\(tilde(i.newestPath)) was written \(age(i.newest)) ago")

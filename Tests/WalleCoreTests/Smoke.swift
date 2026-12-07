@@ -130,7 +130,9 @@ final class StaleDepsTests: XCTestCase {
     let day: TimeInterval = 86400
 
     override func setUp() {
-        tmp = canonical((NSTemporaryDirectory() as NSString).appendingPathComponent("walle-deps-\(UUID().uuidString)"))
+        tmp = (NSTemporaryDirectory() as NSString).appendingPathComponent("walle-deps-\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(atPath: tmp, withIntermediateDirectories: true)
+        tmp = String(cString: realpath(tmp, nil))
         setenv("WALLE_HOME", tmp + "/home", 1)
         file("app/package.json"); file("app/package-lock.json"); file("app/src/index.js")
         file("app/node_modules/big/blob.bin", bytes: 101 << 20)
@@ -186,6 +188,15 @@ final class StaleDepsTests: XCTestCase {
     func testRecentEditToTheProjectHoldsItBack() {
         file("app/src/index.js")
         XCTAssertEqual(scan().first?.proofs.filter { !$0.ok }.map(\.check), ["quiet"])
+    }
+
+    func testFileOpenInTheProjectStopsTheDelete() throws {
+        let c = scan()[0]
+        let h = FileHandle(forReadingAtPath: tmp + "/app/src/index.js")!
+        defer { try? h.close() }
+        let o = Compactor.run(c, hold: false, directive: Directive(), open: OpenFiles())
+        XCTAssertFalse(o.ok)
+        XCTAssertTrue(exists(deps))
     }
 
     func testNoLockfileMeansYourCall() {
