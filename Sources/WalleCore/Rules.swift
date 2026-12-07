@@ -526,6 +526,7 @@ struct StaleWorkRule: Rule {
 struct DockerImageRule: Rule {
     let id = "docker.images"
     let summary = "Docker images Claude Code or Codex built that no container uses"
+    let deep = true
     var sources = Footprints.transcripts
 
     static let docker = which("docker")

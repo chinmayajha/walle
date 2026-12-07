@@ -91,6 +91,9 @@ public enum Compactor {
     static func recheck(_ c: Candidate, directive: Directive, open: OpenFiles, force: Bool) throws {
         if case .removeDockerImage(let id) = c.action {
             guard let docker = DockerImageRule.docker, runStatus(docker, ["image", "inspect", id]) == 0 else { throw CompactError.notFound(id) }
+            if !WalleCore.run(docker, ["ps", "-aq", "--filter", "ancestor=\(id)"], timeout: 30).isEmpty {
+                throw CompactError.guardFailed("a container uses \(id.prefix(19)) now")
+            }
             return
         }
         let touched = c.action.touched

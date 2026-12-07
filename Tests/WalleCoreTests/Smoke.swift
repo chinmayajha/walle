@@ -193,6 +193,8 @@ final class DockerImageTests: XCTestCase {
         sh("docker create --name \(tag)-c \(tag):app /f")
         let c = scan().first { $0.action == .removeDockerImage(id: id) }
         XCTAssertEqual(c?.proofs.filter { !$0.ok }.map(\.check), ["unused"])
+        XCTAssertFalse(Compactor.run(c!, hold: false, directive: Directive(), open: OpenFiles(load: false)).ok)
+        XCTAssertEqual(runStatus("/bin/sh", ["-c", "docker image inspect \(id)"]), 0)
     }
 
     func testHoldingBayCannotTakeAnImage() {
